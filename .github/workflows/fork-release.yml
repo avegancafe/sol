@@ -91,6 +91,15 @@ jobs:
           ditto "$app" out/Sol.app
           id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' out/Sol.app/Contents/Info.plist)
           test "$id" = com.ospfranco.sol
+          # LaunchAtLogin-Legacy's copy-helper script rewrites the helper's
+          # Info.plist, then re-signs with an identity name that is empty for
+          # an ad-hoc build, failing silently. Re-sign the helper, then the app
+          # over it, both ad-hoc with their own entitlements.
+          helper=out/Sol.app/Contents/Library/LoginItems/LaunchAtLoginHelper.app
+          if [ -d "$helper" ]; then
+            codesign --force --sign - --options runtime --preserve-metadata=entitlements "$helper"
+            codesign --force --sign - --options runtime --preserve-metadata=entitlements out/Sol.app
+          fi
           codesign --verify --deep --strict out/Sol.app
           codesign -dv out/Sol.app
           # ditto keeps the frameworks' symlinks, which the signature covers.
