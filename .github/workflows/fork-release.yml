@@ -91,15 +91,18 @@ jobs:
           ditto "$app" out/Sol.app
           id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' out/Sol.app/Contents/Info.plist)
           test "$id" = com.ospfranco.sol
-          # LaunchAtLogin-Legacy's copy-helper script rewrites the helper's
-          # Info.plist, then re-signs with an identity name that is empty for
-          # an ad-hoc build, failing silently. Re-sign the helper, then the app
-          # over it, both ad-hoc with their own entitlements.
+          # Re-sign ad-hoc without the hardened runtime, inside out:
+          # - LaunchAtLogin-Legacy's copy-helper script rewrites the helper's
+          #   Info.plist, then re-signs with an identity name that is empty for
+          #   an ad-hoc build, failing silently.
+          # - Hardened runtime enforces library validation, which an ad-hoc
+          #   app (no Team ID) can't pass, so dyld refuses Sparkle at launch.
+          #   It's only needed for notarization, which ad-hoc can't get.
           helper=out/Sol.app/Contents/Library/LoginItems/LaunchAtLoginHelper.app
           if [ -d "$helper" ]; then
-            codesign --force --sign - --options runtime --preserve-metadata=entitlements "$helper"
-            codesign --force --sign - --options runtime --preserve-metadata=entitlements out/Sol.app
+            codesign --force --sign - --preserve-metadata=entitlements "$helper"
           fi
+          codesign --force --sign - --preserve-metadata=entitlements out/Sol.app
           codesign --verify --deep --strict out/Sol.app
           codesign -dv out/Sol.app
           # ditto keeps the frameworks' symlinks, which the signature covers.
