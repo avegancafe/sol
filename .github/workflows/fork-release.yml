@@ -1,0 +1,116 @@
+# Fork-only (avegancafe/sol): builds an ad-hoc-signed Sol.app and publishes it
+# as a GitHub release that Kyle's Juliet bootstrap installs. Kept to this one
+# file so rebasing onto upstream stays cheap. Doesn't use upstream's fastlane
+# lane, which needs upstream's Apple ID, team and notarization.
+name: fork-release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: fork-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.repository == 'avegancafe/sol'
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      # The bundle phase would upload source maps to upstream's Sentry org.
+      SENTRY_DISABLE_AUTO_UPLOAD: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      # install: false — mise.toml's postinstall hook reruns the pod setup and
+      # deletes Podfile.lock, so only its [tools] table is used, from a
+      # scratch config outside the checkout.
+      - uses: jdx/mise-action@v2
+        with:
+          install: false
+          cache: false
+
+      - name: Tools-only mise config
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          sed -n '/^\[tools\]/,/^\[/{/^\[tools\]/p;/^\[/!p;}' mise.toml > "$RUNNER_TEMP/tools/mise.toml"
+          cat "$RUNNER_TEMP/tools/mise.toml"
+          echo "MISE_TOOLS_HASH=$(shasum -a 256 "$RUNNER_TEMP/tools/mise.toml" | cut -c1-16)" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.local/share/mise/installs
+          key: mise-${{ runner.os }}-${{ runner.arch }}-${{ env.MISE_TOOLS_HASH }}
+
+      # Tool bin dirs go ahead of everything else on PATH (GITHUB_PATH
+      # prepends), so a Homebrew pod can't shadow the bundle's.
+      - name: Install bun + ruby
+        run: |
+          cd "$RUNNER_TEMP/tools"
+          mise trust -q mise.toml
+          mise install -q
+          mise bin-paths | tee -a "$GITHUB_PATH"
+
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - uses: actions/cache@v4
+        with:
+          path: macos/Pods
+          key: pods-${{ runner.os }}-${{ hashFiles('macos/Podfile.lock') }}
+
+      - name: Dependencies
+        run: |
+          # Gitignored upstream; an empty DSN keeps Sentry off.
+          printf "export const SentryDSN = ''\n" > src/env.ts
+          which bun ruby && xcodebuild -version
+          bun install --frozen-lockfile
+          bundle install
+          (cd macos && bundle exec pod install)
+
+      - name: Build
+        run: |
+          xcodebuild -workspace macos/sol.xcworkspace -scheme release \
+            -configuration Release -derivedDataPath build/ci \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+            build
+
+      - name: Package
+        run: |
+          app=$(find build/ci/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
+          test -n "$app"
+          mkdir -p out
+          ditto "$app" out/Sol.app
+          id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' out/Sol.app/Contents/Info.plist)
+          test "$id" = com.ospfranco.sol
+          codesign --verify --deep --strict out/Sol.app
+          codesign -dv out/Sol.app
+          # ditto keeps the frameworks' symlinks, which the signature covers.
+          ditto -c -k --sequesterRsrc --keepParent out/Sol.app Sol.zip
+          shasum -a 256 Sol.zip > Sol.zip.sha256
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # fork- tags can't collide with upstream's numeric ones; --latest is
+          # explicit so a rebase can't reorder which release is latest.
+          tag="fork-$(date -u +%Y%m%d)-${GITHUB_SHA::7}"
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' out/Sol.app/Contents/Info.plist)
+          # A manual rerun of the same commit replaces that release's assets.
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" Sol.zip Sol.zip.sha256 --clobber
+            exit 0
+          fi
+          gh release create "$tag" Sol.zip Sol.zip.sha256 \
+            --target "$GITHUB_SHA" --latest \
+            --title "Sol fork $version (${GITHUB_SHA::7})" \
+            --notes "Ad-hoc-signed build of $GITHUB_SHA ($version). Not notarized; Juliet bootstrap installs it."
