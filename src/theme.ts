@@ -3,8 +3,28 @@
 // theme.palette.js. No `theme` means no overrides, so upstream colors apply.
 // The accent, forced appearance and window background are handled natively.
 import { Appearance } from "react-native";
+import RNRestart from "react-native-restart-newarch";
 import { solNative } from "lib/SolNative";
+import { readJsonConfig, writeJsonConfig } from "stores/config";
 import { neutralShades } from "./theme.palette";
+
+/** "system" (no theme), a preset name, or "custom" (a theme object). */
+export function currentThemeChoice(): string {
+	const theme = readJsonConfig()?.theme;
+	if (theme == null) return "system";
+	return typeof theme === "string" ? theme : "custom";
+}
+
+/** Writes the choice to config.json, re-applies it natively and reloads. */
+export function setThemeChoice(choice: string) {
+	if (choice === currentThemeChoice() || choice === "custom") return;
+	// "system" is written out (not deleted) so seeding tools can tell an
+	// explicit choice from an unset theme.
+	const config = { ...(readJsonConfig() ?? {}), theme: choice };
+	if (!writeJsonConfig(config)) return;
+	solNative.applyTheme();
+	RNRestart.restart();
+}
 
 type Theme = {
 	appearance?: "system" | "dark" | "light";

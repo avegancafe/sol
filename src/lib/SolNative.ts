@@ -113,6 +113,8 @@ class SolNative extends NativeEventEmitter {
 	accentColor: string;
 	OSVersion: number;
 	theme: Record<string, any>;
+	themePresets: string[];
+	applyTheme: () => void;
 
 	constructor(module: any) {
 		super(module);
@@ -130,6 +132,7 @@ class SolNative extends NativeEventEmitter {
 		this.getApps = module.getApps;
 		this.openFile = module.openFile;
 		this.toggleDarkMode = module.toggleDarkMode;
+		this.applyTheme = module.applyTheme;
 		this.executeBashScript = module.executeBashScript;
 		this.executeAppleScript = module.executeAppleScript;
 		this.openWithFinder = module.openWithFinder;
@@ -210,6 +213,7 @@ class SolNative extends NativeEventEmitter {
 		this.accentColor = constants.accentColor;
 		this.OSVersion = constants.OSVersion;
 		this.theme = constants.theme ?? {};
+		this.themePresets = constants.themePresets ?? [];
 
 		this.hideNotch = module.hideNotch;
 		this.hasFullDiskAccess = module.hasFullDiskAccess;
