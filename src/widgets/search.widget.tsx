@@ -226,7 +226,7 @@ const ItemRow = observer(({ item, index }: { item: Item; index: number }) => {
 
 				{!!item.subName && (
 					<Text
-						className={clsx("ml-2 darker-text text-xs", {
+						className={clsx("darker-text text-xs", {
 							"text-white dark:text-white": isActive,
 						})}
 					>
@@ -250,7 +250,12 @@ const ItemRow = observer(({ item, index }: { item: Item; index: number }) => {
 					</View>
 				)}
 				{item.type === ItemType.BOOKMARK && !!item.bookmarkFolder && (
-					<Text className="flex-row gap-1 items-center">{`${item.bookmarkFolder.substring(
+					<Text
+						numberOfLines={1}
+						className={clsx("ml-2 darker-text text-xs", {
+							"text-white dark:text-neutral-200": isActive,
+						})}
+					>{`${item.bookmarkFolder.substring(
 						0,
 						16,
 					)}${item.bookmarkFolder.length > 16 ? "..." : ""}`}</Text>
