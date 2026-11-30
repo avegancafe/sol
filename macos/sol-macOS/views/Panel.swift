@@ -38,10 +38,16 @@ final class Panel: NSPanel, NSWindowDelegate {
     // added later, so it stays on top.
     if let background = SolTheme.color("background") {
       let backgroundView = NSView(frame: .zero)
-      backgroundView.autoresizingMask = [.width, .height]
+      backgroundView.translatesAutoresizingMaskIntoConstraints = false
       backgroundView.wantsLayer = true
       backgroundView.layer?.backgroundColor = background.cgColor
       effectView.addSubview(backgroundView)
+      NSLayoutConstraint.activate([
+        backgroundView.leadingAnchor.constraint(equalTo: effectView.leadingAnchor),
+        backgroundView.trailingAnchor.constraint(equalTo: effectView.trailingAnchor),
+        backgroundView.topAnchor.constraint(equalTo: effectView.topAnchor),
+        backgroundView.bottomAnchor.constraint(equalTo: effectView.bottomAnchor),
+      ])
     }
   }
 
