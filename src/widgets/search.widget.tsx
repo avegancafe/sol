@@ -226,7 +226,7 @@ const ItemRow = observer(({ item, index }: { item: Item; index: number }) => {
 
 				{!!item.subName && (
 					<Text
-						className={clsx("darker-text text-xs", {
+						className={clsx("ml-2 darker-text text-xs", {
 							"text-white dark:text-white": isActive,
 						})}
 					>
