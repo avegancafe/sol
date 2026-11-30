@@ -8,6 +8,37 @@ import { solNative } from "lib/SolNative";
 import { observer } from "mobx-react-lite";
 import { Image, ScrollView, Text, TouchableOpacity, View } from "react-native";
 import { useStore } from "store";
+import { currentThemeChoice, setThemeChoice } from "theme";
+
+// Fork-only: theme presets from SolTheme (DarkMode.swift), plus "Custom" when
+// config.json holds a theme object.
+const ThemePicker = () => {
+	const current = currentThemeChoice();
+	const options = [
+		{ label: "System", value: "system" },
+		...solNative.themePresets.map((name) => ({
+			label: name[0].toUpperCase() + name.slice(1),
+			value: name,
+		})),
+		...(current === "custom" ? [{ label: "Custom", value: "custom" }] : []),
+	];
+	return (
+		<View className="z-30 flex-row items-center p-3 subBg rounded-lg border border-lightBorder dark:border-darkBorder">
+			<View className="flex-1">
+				<Text className="text-sm text">Theme</Text>
+				<Text className="text-xxs text-neutral-500 dark:text-neutral-400">
+					Colors and appearance, saved to config.json
+				</Text>
+			</View>
+			<Dropdown
+				className="w-64"
+				value={current}
+				onValueChange={(v) => setThemeChoice(v as string)}
+				options={options}
+			/>
+		</View>
+	);
+};
 
 const emojiSkinToneDropdownOptions = emojiSkinToneOptions.map(
 	({ value, label, emoji }) => ({
@@ -44,6 +75,7 @@ export const General = observer(() => {
 					onValueChange={store.ui.setLaunchAtLogin}
 				/>
 			</View>
+			<ThemePicker />
 			<View className="z-20 p-3 subBg gap-3 rounded-lg border border-lightBorder dark:border-darkBorder">
 				<View className="flex-row items-center z-30">
 					<Text className="flex-1 text-sm">Global Shortcut</Text>

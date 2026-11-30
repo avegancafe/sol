@@ -22,6 +22,7 @@ class SolNative: RCTEventEmitter {
     return [
       "accentColor": SolTheme.accentHex,
       "theme": SolTheme.config,
+      "themePresets": SolTheme.presets.keys.sorted(),
       "OSVersion": ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
     ]
   }
@@ -93,6 +94,11 @@ class SolNative: RCTEventEmitter {
 
   @objc func toggleDarkMode() {
     DarkMode.isEnabled = !DarkMode.isEnabled
+  }
+
+  // Fork-only: re-applies the theme in config.json before a JS reload.
+  @objc func applyTheme() {
+    DispatchQueue.main.async { SolTheme.apply() }
   }
 
   @objc func executeAppleScript(
