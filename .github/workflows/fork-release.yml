@@ -1,4 +1,5 @@
-# Fork-only (avegancafe/sol): builds an ad-hoc-signed Sol.app and publishes it
+# Fork-only (avegancafe/sol): builds a Sol.app signed with a self-signed
+# certificate (secret SOL_SIGN_P12) and publishes it
 # as a GitHub release that Kyle's Juliet bootstrap installs. Kept to this one
 # file so rebasing onto upstream stays cheap. Doesn't use upstream's fastlane
 # lane, which needs upstream's Apple ID, team and notarization.
@@ -83,6 +84,31 @@ jobs:
             CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
             build
 
+      - name: Import signing certificate
+        env:
+          SOL_SIGN_P12: ${{ secrets.SOL_SIGN_P12 }}
+          SOL_SIGN_P12_PASSWORD: ${{ secrets.SOL_SIGN_P12_PASSWORD }}
+        run: |
+          # A stable self-signed identity, so macOS's designated requirement
+          # ("certificate leaf = H...") is the same on every release and Sol's
+          # Accessibility/Calendar grants survive updates. An ad-hoc identity is
+          # the code hash, which every build changes. codesign only finds
+          # identities in keychains on the search list, untrusted or not.
+          kc="$RUNNER_TEMP/sign.keychain-db"
+          kcpw=$(openssl rand -hex 16)
+          printf '%s' "$SOL_SIGN_P12" | base64 --decode > "$RUNNER_TEMP/sign.p12"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$RUNNER_TEMP/sign.p12" -k "$kc" -P "$SOL_SIGN_P12_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k "$kcpw" "$kc" > /dev/null
+          # shellcheck disable=SC2046 # the existing list must split into args
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/sign.p12"
+          id=$(security find-identity -p codesigning "$kc" | awk '/Sol Fork Signing/ {print $2; exit}')
+          test -n "$id"
+          echo "SOL_SIGN_ID=$id" >> "$GITHUB_ENV"
+
       - name: Package
         run: |
           app=$(find build/ci/Build/Products/Release -maxdepth 1 -name '*.app' | head -1)
@@ -91,20 +117,23 @@ jobs:
           ditto "$app" out/Sol.app
           id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' out/Sol.app/Contents/Info.plist)
           test "$id" = com.ospfranco.sol
-          # Re-sign ad-hoc without the hardened runtime, inside out:
+          # Re-sign with the self-signed identity, without the hardened
+          # runtime, inside out:
           # - LaunchAtLogin-Legacy's copy-helper script rewrites the helper's
           #   Info.plist, then re-signs with an identity name that is empty for
-          #   an ad-hoc build, failing silently.
-          # - Hardened runtime enforces library validation, which an ad-hoc
-          #   app (no Team ID) can't pass, so dyld refuses Sparkle at launch.
-          #   It's only needed for notarization, which ad-hoc can't get.
+          #   this build, failing silently.
+          # - Hardened runtime enforces library validation, which an app
+          #   without a Team ID can't pass, so dyld refuses Sparkle at launch.
+          #   It's only needed for notarization, which this build can't get.
           helper=out/Sol.app/Contents/Library/LoginItems/LaunchAtLoginHelper.app
           if [ -d "$helper" ]; then
-            codesign --force --sign - --preserve-metadata=entitlements "$helper"
+            codesign --force --sign "$SOL_SIGN_ID" --preserve-metadata=entitlements "$helper"
           fi
-          codesign --force --sign - --preserve-metadata=entitlements out/Sol.app
+          codesign --force --sign "$SOL_SIGN_ID" --preserve-metadata=entitlements out/Sol.app
           codesign --verify --deep --strict out/Sol.app
+          codesign --verify -R="certificate leaf = H\"$SOL_SIGN_ID\"" out/Sol.app
           codesign -dv out/Sol.app
+          codesign -d -r- out/Sol.app
           # ditto keeps the frameworks' symlinks, which the signature covers.
           ditto -c -k --sequesterRsrc --keepParent out/Sol.app Sol.zip
           shasum -a 256 Sol.zip > Sol.zip.sha256
@@ -125,4 +154,4 @@ jobs:
           gh release create "$tag" Sol.zip Sol.zip.sha256 \
             --target "$GITHUB_SHA" --latest \
             --title "Sol fork $version (${GITHUB_SHA::7})" \
-            --notes "Ad-hoc-signed build of $GITHUB_SHA ($version). Not notarized; Juliet bootstrap installs it."
+            --notes "Self-signed build of $GITHUB_SHA ($version), certificate leaf $SOL_SIGN_ID. Not notarized; Juliet bootstrap installs it."
