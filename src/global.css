@@ -20,7 +20,7 @@
   }
 
   .border-window {
-    @apply border-lightBorder dark:border-[#FFFFFF25];
+    @apply border-lightBorder dark:border-darkWindowEdge;
   }
 
   .border-color {

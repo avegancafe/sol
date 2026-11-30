@@ -20,8 +20,8 @@ class SolNative: RCTEventEmitter {
 
   @objc override func constantsToExport() -> [AnyHashable: Any]! {
     return [
-      "accentColor": NSColor.controlAccentColor.usingColorSpace(.sRGB)!
-        .hexString,
+      "accentColor": SolTheme.accentHex,
+      "theme": SolTheme.config,
       "OSVersion": ProcessInfo.processInfo.operatingSystemVersion.majorVersion,
     ]
   }

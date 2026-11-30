@@ -69,6 +69,8 @@ class AppDelegate: RCTAppDelegate {
     self.moduleName = "sol"
     self.initialProps = [:]
     self.automaticallyLoadReactNativeWindow = false
+    // Fork-only: before super, so RCTAppearance starts with the forced scheme.
+    SolTheme.applyAppearance()
 
     super.applicationDidFinishLaunching(notification)
 

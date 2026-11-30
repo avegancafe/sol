@@ -8,9 +8,11 @@ import { accentRgb } from "mytailwind";
 import { remapProps, vars } from "nativewind";
 import { LogBox, View } from "react-native";
 import { root, StoreProvider } from "store";
+import { themeVariables } from "theme";
 
 const userTheme = vars({
 	"--color-accent": `${accentRgb?.r}, ${accentRgb?.g}, ${accentRgb?.b}`,
+	...themeVariables(),
 });
 
 LogBox.ignoreLogs(["Sending ", "[legend-list]"]);

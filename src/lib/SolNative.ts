@@ -112,6 +112,7 @@ class SolNative extends NativeEventEmitter {
 	// Constants
 	accentColor: string;
 	OSVersion: number;
+	theme: Record<string, any>;
 
 	constructor(module: any) {
 		super(module);
@@ -208,6 +209,7 @@ class SolNative extends NativeEventEmitter {
 
 		this.accentColor = constants.accentColor;
 		this.OSVersion = constants.OSVersion;
+		this.theme = constants.theme ?? {};
 
 		this.hideNotch = module.hideNotch;
 		this.hasFullDiskAccess = module.hasFullDiskAccess;

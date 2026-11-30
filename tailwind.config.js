@@ -1,5 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 
+const forkTheme = require('./src/theme.palette')
+
 module.exports = {
   content: ['./src/**/**.{tsx,ts}'],
   presets: [require('nativewind/preset')],
@@ -38,8 +40,8 @@ module.exports = {
         lightWindowBorder: '#FFFFFF',
         lightHighlight: 'rgba(0, 0, 0, .1)',
         darkHighlight: 'rgba(255, 255, 255, .07)',
-        darkBorder: 'rgba(255, 255, 255, .1)',
-        lightBorder: 'rgba(0, 0, 0, .1)',
+        // Fork-only: neutral, white, black and borders read theme variables.
+        ...forkTheme.colors,
         subBgDark: '#00000020',
         subBgLight: '#FFFFFF77',
         inputLight: '#00000010',
@@ -52,6 +54,7 @@ module.exports = {
   },
   plugins: [
     // Set a default value on the `:root` element
-    ({addBase}) => addBase({':root': {'--color-accent': '255 0 0'}}),
+    ({addBase}) =>
+      addBase({':root': {'--color-accent': '255 0 0', ...forkTheme.defaults}}),
   ],
 }

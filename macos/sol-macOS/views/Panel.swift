@@ -33,6 +33,16 @@ final class Panel: NSPanel, NSWindowDelegate {
 
     self.contentView = effectView
     self.contentView!.wantsLayer = true
+
+    // Fork-only: a solid theme background over the blur. The RN root view is
+    // added later, so it stays on top.
+    if let background = SolTheme.color("background") {
+      let backgroundView = NSView(frame: .zero)
+      backgroundView.autoresizingMask = [.width, .height]
+      backgroundView.wantsLayer = true
+      backgroundView.layer?.backgroundColor = background.cgColor
+      effectView.addSubview(backgroundView)
+    }
   }
 
   override var canBecomeKey: Bool {
