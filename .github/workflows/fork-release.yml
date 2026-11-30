@@ -5,9 +5,11 @@
 # lane, which needs upstream's Apple ID, team and notarization.
 name: fork-release
 
+# Dispatch-only: GitHub's hosted macOS runners don't pick up this repo's jobs,
+# so releases are built by hand with scripts/fork-release-local.sh (see
+# AGENTS.md). Dispatch this only to try a hosted build; it publishes the same
+# release the script would.
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
